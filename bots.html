@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Bots — TG Host{% endblock %}
+{% block page_title %}🤖 Hosted Bots{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+    <span style="color:var(--text2);font-size:14px">{{ bots|length }} bots registered</span>
+    <a href="{{ url_for('dashboard') }}" class="btn"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+{% if bots %}
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>Name</th>
+                    <th>Owner ID</th>
+                    <th>Memory</th>
+                    <th>CPU</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for bot in bots %}
+            {% set s = statuses.get(bot.bot_id, {}) %}
+            <tr id="row-{{ bot.bot_id }}">
+                <td>
+                    <span class="badge {% if s.get('is_running') %}badge-green{% elif bot.status == 'error' %}badge-red{% else %}badge-red{% endif %}">
+                        {{ '🟢 Running' if s.get('is_running') else '🔴 ' + (bot.status or 'stopped') }}
+                    </span>
+                </td>
+                <td>
+                    <a href="/bots/{{ bot.bot_id }}" style="color:var(--accent);text-decoration:none">
+                        <strong>{{ bot.name or 'Unnamed' }}</strong>
+                    </a>
+                    <div style="font-size:11px;color:var(--text2)">{{ bot.bot_id[:16] }}...</div>
+                </td>
+                <td style="font-size:12px;color:var(--text2)">{{ bot.owner_id or 'N/A' }}</td>
+                <td style="font-size:12px">{{ s.get('memory_mb', 0) }} MB</td>
+                <td style="font-size:12px">{{ s.get('cpu_percent', 0) }}%</td>
+                <td style="font-size:12px;color:var(--text2)">{{ (bot.created_at or '')[:10] }}</td>
+                <td>
+                    <div style="display:flex;gap:6px">
+                        <button class="btn btn-green" onclick="botAction('{{ bot.bot_id }}', 'start')" title="Start"><i class="fas fa-play"></i></button>
+                        <button class="btn btn-red" onclick="botAction('{{ bot.bot_id }}', 'stop')" title="Stop"><i class="fas fa-stop"></i></button>
+                        <button class="btn btn-yellow" onclick="botAction('{{ bot.bot_id }}', 'restart')" title="Restart"><i class="fas fa-redo"></i></button>
+                        <a href="/bots/{{ bot.bot_id }}" class="btn" title="Details"><i class="fas fa-info-circle"></i></a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px">
+    <i class="fas fa-robot" style="font-size:48px;color:var(--text2);margin-bottom:12px;display:block"></i>
+    <h3 style="color:var(--text2)">No bots registered yet</h3>
+    <p style="color:var(--text2);font-size:13px;margin-top:8px">Users can add bots via the Telegram bot using /addbottoken</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function botAction(botId, action) {
+    const btn = event.target.closest('button');
+    const origHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    btn.disabled = true;
+    
+    try {
+        const res = await fetch(`/bots/${botId}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        
+        // Brief success indicator
+        btn.innerHTML = '<i class="fas fa-check"></i>';
+        setTimeout(() => {
+            btn.innerHTML = origHtml;
+            btn.disabled = false;
+            // Refresh page to show updated status
+            location.reload();
+        }, 1500);
+    } catch(e) {
+        btn.innerHTML = '<i class="fas fa-times"></i>';
+        setTimeout(() => { btn.innerHTML = origHtml; btn.disabled = false; }, 1500);
+    }
+}
+
+// Auto-refresh every 15 seconds
+setInterval(() => location.reload(), 15000);
+</script>
+{% endblock %}

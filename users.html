@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Users — TG Host{% endblock %}
+{% block page_title %}👥 Users{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px">
+    <span style="color:var(--text2);font-size:14px">{{ users|length }} registered users</span>
+</div>
+
+{% if users %}
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Telegram ID</th>
+                    <th>Bots</th>
+                    <th>Files</th>
+                    <th>Storage</th>
+                    <th>Admin</th>
+                    <th>Joined</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for u in users %}
+            <tr>
+                <td>
+                    <strong>{{ u.first_name or 'Unknown' }}</strong>
+                    {% if u.username %}<div style="font-size:11px;color:var(--text2)">@{{ u.username }}</div>{% endif %}
+                </td>
+                <td style="font-size:12px;color:var(--text2)"><code>{{ u.id }}</code></td>
+                <td>{{ u.bots_count }}</td>
+                <td>{{ u.files_count }}</td>
+                <td>{{ u.storage_str }}</td>
+                <td>
+                    {% if u.is_admin %}
+                    <span class="badge badge-yellow">👑 Admin</span>
+                    {% else %}
+                    <span class="badge">User</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:12px;color:var(--text2)">{{ (u.created_at or '')[:10] }}</td>
+                <td>
+                    <button class="btn {% if u.is_admin %}btn-red{% else %}btn-yellow{% endif %}"
+                            onclick="toggleAdmin({{ u.id }}, this)"
+                            style="font-size:11px;padding:4px 10px">
+                        {% if u.is_admin %}Remove Admin{% else %}Make Admin{% endif %}
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px">
+    <i class="fas fa-users" style="font-size:48px;color:var(--text2);margin-bottom:12px;display:block"></i>
+    <h3 style="color:var(--text2)">No users yet</h3>
+    <p style="color:var(--text2);font-size:13px;margin-top:8px">Users appear here when they start the Telegram bot</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function toggleAdmin(userId, btn) {
+    try {
+        const res = await fetch(`/users/${userId}/toggle-admin`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            btn.textContent = data.is_admin ? 'Remove Admin' : 'Make Admin';
+            btn.className = data.is_admin ? 'btn btn-red' : 'btn btn-yellow';
+            location.reload();
+        }
+    } catch(e) { alert('Failed: ' + e.message); }
+}
+</script>
+{% endblock %}

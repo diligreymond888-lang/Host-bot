@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ bot.name }} — TG Host{% endblock %}
+{% block page_title %}🤖 {{ bot.name or 'Bot Details' }}{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+    <span class="badge {% if status.is_running %}badge-green{% else %}badge-red{% endif %}" style="font-size:13px">
+        {{ '🟢 Running' if status.is_running else '🔴 Stopped' }}
+    </span>
+    <a href="{{ url_for('bots_page') }}" class="btn"><i class="fas fa-arrow-left"></i> Back to Bots</a>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:20px">
+    <!-- Bot Info -->
+    <div class="card">
+        <div class="card-title" style="margin-bottom:16px"><i class="fas fa-info-circle"></i> Bot Information</div>
+        <table style="font-size:13px">
+            <tr><td style="color:var(--text2);padding:6px 0;width:120px">Name</td><td>{{ bot.name or 'N/A' }}</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Username</td><td>@{{ bot.username or 'N/A' }}</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Bot ID</td><td><code style="font-size:11px">{{ bot.bot_id }}</code></td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Owner</td><td>{{ bot.owner_id or 'N/A' }}</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Status</td><td><span class="badge {% if status.is_running %}badge-green{% else %}badge-red{% endif %}">{{ status.status }}</span></td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">PID</td><td>{{ status.pid or 'N/A' }}</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Memory</td><td>{{ status.memory_mb }} MB</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">CPU</td><td>{{ status.cpu_percent }}%</td></tr>
+            <tr><td style="color:var(--text2);padding:6px 0">Created</td><td>{{ (bot.created_at or '')[:16] }}</td></tr>
+        </table>
+    </div>
+
+    <!-- Controls -->
+    <div class="card">
+        <div class="card-title" style="margin-bottom:16px"><i class="fas fa-gamepad"></i> Controls</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+            <button class="btn btn-green" onclick="doAction('start')" style="justify-content:center;padding:12px">
+                <i class="fas fa-play"></i> Start Bot
+            </button>
+            <button class="btn btn-red" onclick="doAction('stop')" style="justify-content:center;padding:12px">
+                <i class="fas fa-stop"></i> Stop Bot
+            </button>
+            <button class="btn btn-yellow" onclick="doAction('restart')" style="justify-content:center;padding:12px">
+                <i class="fas fa-redo"></i> Restart Bot
+            </button>
+            <button class="btn" onclick="refreshLogs()" style="justify-content:center;padding:12px">
+                <i class="fas fa-sync"></i> Refresh Logs
+            </button>
+        </div>
+
+        <div id="action-msg" style="margin-top:12px;display:none" class="alert"></div>
+    </div>
+</div>
+
+<!-- Logs -->
+<div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span><i class="fas fa-terminal"></i> Bot Logs</span>
+        <button class="btn" onclick="refreshLogs()" style="padding:4px 12px;font-size:12px">
+            <i class="fas fa-sync"></i> Refresh
+        </button>
+    </div>
+    <div class="log-box" id="log-box">
+        {% if logs %}
+            {% for entry in logs %}
+            <div class="log-entry">{{ entry }}</div>
+            {% endfor %}
+        {% else %}
+            <div style="color:var(--text2)">No logs available yet. Start the bot to see logs.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const botId = "{{ bot.bot_id }}";
+
+async function doAction(action) {
+    const msgEl = document.getElementById('action-msg');
+    msgEl.style.display = 'block';
+    msgEl.className = 'alert';
+    msgEl.textContent = `Sending ${action} command...`;
+    
+    try {
+        const res = await fetch(`/bots/${botId}/${action}`, { method: 'POST' });
+        const data = await res.json();
+        msgEl.className = data.success ? 'alert alert-success' : 'alert alert-error';
+        msgEl.textContent = data.message;
+        setTimeout(() => { msgEl.style.display = 'none'; location.reload(); }, 2000);
+    } catch(e) {
+        msgEl.className = 'alert alert-error';
+        msgEl.textContent = 'Request failed: ' + e.message;
+    }
+}
+
+async function refreshLogs() {
+    try {
+        const res = await fetch(`/bots/${botId}/logs`);
+        const data = await res.json();
+        const box = document.getElementById('log-box');
+        if (data.logs && data.logs.length > 0) {
+            box.innerHTML = data.logs.map(l => `<div class="log-entry">${escapeHtml(l)}</div>`).join('');
+        } else {
+            box.innerHTML = '<div style="color:var(--text2)">No logs available.</div>';
+        }
+        box.scrollTop = box.scrollHeight;
+    } catch(e) { console.error(e); }
+}
+
+function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Scroll logs to bottom
+const logBox = document.getElementById('log-box');
+logBox.scrollTop = logBox.scrollHeight;
+
+// Auto-refresh logs every 5 seconds
+setInterval(refreshLogs, 5000);
+</script>
+{% endblock %}

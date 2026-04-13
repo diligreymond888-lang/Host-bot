@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — TG Host{% endblock %}
+{% block page_title %}📊 Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Row -->
+<div class="grid grid-4" style="margin-bottom:20px">
+    <div class="card">
+        <div class="card-title"><i class="fas fa-users"></i> Users</div>
+        <div class="stat-value" id="stat-users">{{ stats.total_users }}</div>
+        <div class="stat-sub">Registered users</div>
+    </div>
+    <div class="card">
+        <div class="card-title"><i class="fas fa-robot"></i> Bots</div>
+        <div class="stat-value" id="stat-bots">{{ stats.total_bots }}</div>
+        <div class="stat-sub" id="stat-bots-sub"><span style="color:var(--green)">{{ stats.running_bots }} running</span> · {{ stats.stopped_bots }} stopped</div>
+    </div>
+    <div class="card">
+        <div class="card-title"><i class="fas fa-folder"></i> Files</div>
+        <div class="stat-value" id="stat-files">{{ stats.total_files }}</div>
+        <div class="stat-sub">{{ format_size(stats.total_storage_bytes) }} stored</div>
+    </div>
+    <div class="card">
+        <div class="card-title"><i class="fas fa-download"></i> Downloads</div>
+        <div class="stat-value" id="stat-downloads">{{ stats.total_downloads }}</div>
+        <div class="stat-sub">Total file downloads</div>
+    </div>
+</div>
+
+<!-- System Resources + Bots -->
+<div class="grid grid-2" style="margin-bottom:20px">
+    <!-- System Resources -->
+    <div class="card">
+        <div class="card-title" style="margin-bottom:16px"><i class="fas fa-server"></i> System Resources</div>
+        <div style="margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+                <span>CPU Usage</span><span id="cpu-val">{{ system.cpu }}%</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar {% if system.cpu > 80 %}progress-red{% elif system.cpu > 60 %}progress-yellow{% else %}progress-green{% endif %}"
+                     id="cpu-bar" style="width:{{ system.cpu }}%"></div>
+            </div>
+        </div>
+        <div style="margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+                <span>Memory</span><span id="mem-val">{{ system.mem_used }} / {{ system.mem_total }}</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar {% if system.mem_percent > 80 %}progress-red{% elif system.mem_percent > 60 %}progress-yellow{% else %}progress-green{% endif %}"
+                     id="mem-bar" style="width:{{ system.mem_percent }}%"></div>
+            </div>
+        </div>
+        <div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+                <span>Disk</span><span>{{ system.disk_used }} / {{ system.disk_total }}</span>
+            </div>
+            <div class="progress">
+                <div class="progress-bar {% if system.disk_percent > 80 %}progress-red{% else %}progress-green{% endif %}"
+                     style="width:{{ system.disk_percent }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Running Bots -->
+    <div class="card">
+        <div class="card-title" style="margin-bottom:12px"><i class="fas fa-robot"></i> Bot Status Overview</div>
+        <div style="max-height:180px;overflow-y:auto" id="bots-overview">
+        {% for b in bots[:8] %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px">
+                <span style="color:{% if b.is_running %}var(--green){% else %}var(--red){% endif %}">●</span>
+                <span>{{ b.name or b.bot_id[:12] }}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+                <span class="badge {% if b.is_running %}badge-green{% else %}badge-red{% endif %}">{{ b.status }}</span>
+                <a href="/bots/{{ b.bot_id }}" class="btn" style="padding:4px 10px;font-size:11px">Manage</a>
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align:center;color:var(--text2);padding:20px;font-size:13px">No bots registered yet</div>
+        {% endfor %}
+        </div>
+        <a href="/bots" class="btn" style="margin-top:12px;width:100%;justify-content:center"><i class="fas fa-list"></i> View All Bots</a>
+    </div>
+</div>
+
+<!-- Recent Files -->
+<div class="card">
+    <div class="card-title" style="margin-bottom:12px"><i class="fas fa-clock"></i> Recent Files</div>
+    {% if recent_files %}
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Name</th><th>Size</th><th>Type</th><th>Downloads</th><th>Uploaded</th></tr></thead>
+            <tbody>
+            {% for f in recent_files %}
+            <tr>
+                <td><i class="fas fa-file" style="color:var(--accent);margin-right:6px"></i>{{ f.file_name or 'Unknown' }}</td>
+                <td>{{ format_size(f.file_size or 0) }}</td>
+                <td><span class="badge badge-blue">{{ f.file_type or 'file' }}</span></td>
+                <td>{{ f.download_count or 0 }}</td>
+                <td style="color:var(--text2);font-size:12px">{{ (f.uploaded_at or '')[:16] }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;color:var(--text2);padding:20px;font-size:13px">No files uploaded yet</div>
+    {% endif %}
+    <a href="/files" class="btn" style="margin-top:12px"><i class="fas fa-folder"></i> View All Files</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh stats every 10 seconds
+async function refreshStats() {
+    try {
+        const res = await fetch('/api/system');
+        const data = await res.json();
+        document.getElementById('cpu-val').textContent = data.cpu + '%';
+        document.getElementById('cpu-bar').style.width = data.cpu + '%';
+        document.getElementById('mem-val').textContent = data.mem_used + ' / ' + data.mem_total;
+        document.getElementById('mem-bar').style.width = data.mem_percent + '%';
+    } catch(e) {}
+}
+setInterval(refreshStats, 10000);
+</script>
+{% endblock %}
